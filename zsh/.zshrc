@@ -275,6 +275,39 @@ fi
 unset _cur_cli
 
 # ============================================================================
+# VS CODE REMOTE CLI (remote hosts only)
+# ============================================================================
+# Same job as cursor() above, for VS Code Remote-SSH: `code .` in any shell on
+# this box (tmux, mosh, plain ssh) opens the folder in the connected local VS
+# Code window. Only VS Code's own integrated terminal gets `code` on PATH and
+# $VSCODE_IPC_HOOK_CLI; every other shell gets neither.
+# The socket is found by who listens on it, not by env or mtime: each connected
+# window's extension host listens on one vscode-ipc-*.sock, and `ss -xlp` names
+# that process. That skips stale sockets, Cursor's sockets (same file name, but
+# held by a .cursor-server process) and other users' windows on this box. The
+# CLI comes from that same process's server folder, so its version always
+# matches the running server. Guarded on ~/.vscode-server existing, so macOS
+# keeps its real `code`.
+if [[ -d ~/.vscode-server ]]; then
+  code() {
+    local line sock pid cmd cli
+    for line in ${(f)"$(command ss -xlpH 2>/dev/null | command grep -F "/run/user/$UID/vscode-ipc-")"}; do
+      sock=${${=line}[5]}
+      pid=${${line##*pid=}%%,*}
+      [[ $pid == <-> && -S $sock ]] || continue
+      cmd=$(tr '\0' ' ' < /proc/$pid/cmdline 2>/dev/null)
+      [[ $cmd == */.vscode-server/*--type=extensionHost* ]] || continue
+      cli=${${cmd%% *}:h}/bin/remote-cli/code
+      [[ -x $cli ]] || continue
+      VSCODE_IPC_HOOK_CLI=$sock $cli "$@"
+      return
+    done
+    print -u2 "code: no live VS Code Remote-SSH window connected to this host"
+    return 1
+  }
+fi
+
+# ============================================================================
 # TERMINAL CWD REPORTING (OSC 7)
 # ============================================================================
 # Tell the terminal which directory each shell is in. Lets iTerm2 open a new
@@ -305,3 +338,32 @@ ssh-hosts-sync() {
 }
 
 alias gam="/home/prince/bin/gam7/gam"
+alias claude-as="/home/prince/new-creatr-os/apps/claude-usage-collector/claude-as.sh"
+
+# ── Claude accounts ──────────────────────────────────────────────────────────
+# The persistent switch. `claude-use rohanp` and every new terminal is rohanp,
+# including this one. Sourced here so the choice survives reboots.
+#
+# It switches by POINTER, never by copying credentials: a Claude refresh token is
+# single-use, so two copies of one credential means the next refresh kills one of
+# them. One file per account, and switching moves no bytes.
+[ -f "$HOME/.creatr/active" ] && source "$HOME/.creatr/active"
+
+claude-use() {
+  /home/prince/new-creatr-os/apps/claude-usage-collector/claude-use.sh "$@" || return
+  # Apply to THIS shell too, so a switch does not need a new terminal.
+  if [ -f "$HOME/.creatr/active" ]; then
+    source "$HOME/.creatr/active"
+  else
+    unset CLAUDE_CONFIG_DIR
+  fi
+}
+
+# Measure all six accounts against Anthropic NOW, then print the table. About 7
+# seconds. It pushes to os.getcreatr.com in the same run, so /accounts shows the
+# new numbers on its next page load and the terminal and the page cannot
+# disagree. `claude-use -r` is the same thing.
+alias claude-refresh="/home/prince/new-creatr-os/apps/claude-usage-collector/claude-use.sh --refresh"
+
+# bun completions
+[ -s "/home/prince/.bun/_bun" ] && source "/home/prince/.bun/_bun"
