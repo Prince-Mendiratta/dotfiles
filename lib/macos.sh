@@ -10,7 +10,11 @@ macos_main() {
   fi
 
   log "Installing CLI tools..."
-  brew install eza fnm stow mosh fzf
+  # et: Eternal Terminal client, used by bin/remote-connect (iTerm "Remote" profile)
+  brew install eza fnm stow et mosh fzf
+
+  # Nerd Font for eza --icons (iTerm profiles use MesloLGS-NF-Regular)
+  brew install --cask font-meslo-lg-nerd-font
 
   # iTerm2 (macOS only)
   if [[ ! -d "/Applications/iTerm.app" ]]; then

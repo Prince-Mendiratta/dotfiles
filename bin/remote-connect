@@ -1,8 +1,8 @@
 #!/usr/bin/env zsh
-# remote-connect — pick a host from your ssh config and open a mosh+tmux session.
+# remote-connect — pick a host from your ssh config and open an ET+tmux session.
 #
 # Used by the single iTerm2 "Remote" dynamic profile so ONE profile serves every
-# machine. The picker runs LOCALLY (before mosh takes over the terminal), so it
+# machine. The picker runs LOCALLY (before ET takes over the terminal), so it
 # can set the iTerm badge/title to the chosen host — that's why the one red
 # profile shows e.g. "REMOTE · remote-dev" once connected.
 #
@@ -50,5 +50,7 @@ if [[ "${TERM_PROGRAM:-}" == "iTerm.app" ]]; then
 fi
 printf '\033]0;%s\007' "$host"   # tab/window title
 
-# --- connect: mosh + attach-or-create a persistent tmux session -------------
-exec et "$host" -c "tmux -CC new -A -s main"
+# --- connect: ET + attach-or-create a persistent tmux session ---------------
+# ET >= 7.1: options must come before the host (everything after it is the
+# remote command), and -c no longer means "command" -- use --command.
+exec et --command "tmux -CC new -A -s main" "$host"
